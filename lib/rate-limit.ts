@@ -1,0 +1,25 @@
+// ponytail: single-process in-memory map, resets on redeploy — add a real
+// store (Redis, DB table) only if this ever runs as more than one instance.
+const attempts = new Map<string, { count: number; resetAt: number }>();
+const WINDOW_MS = 5 * 60 * 1000;
+const MAX_ATTEMPTS = 5;
+
+export function isRateLimited(key: string): boolean {
+  const entry = attempts.get(key);
+  if (!entry || entry.resetAt < Date.now()) return false;
+  return entry.count >= MAX_ATTEMPTS;
+}
+
+export function recordFailure(key: string) {
+  const now = Date.now();
+  const entry = attempts.get(key);
+  if (!entry || entry.resetAt < now) {
+    attempts.set(key, { count: 1, resetAt: now + WINDOW_MS });
+  } else {
+    entry.count += 1;
+  }
+}
+
+export function clearAttempts(key: string) {
+  attempts.delete(key);
+}
